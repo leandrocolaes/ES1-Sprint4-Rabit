@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Rabit{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="navbar-inner">
+            <a href="{{ url_for('loja.exibir_loja') }}" class="brand">
+                <span class="brand-icon" aria-hidden="true">🐇</span>
+                <span class="brand-name">Rabit</span>
+            </a>
+
+            <nav class="nav-tabs" aria-label="Navegação principal">
+                <a href="{{ url_for('tarefas') }}" class="nav-tab {% if aba_ativa == 'tarefas' %}active{% endif %}">
+                    Tarefas
+                </a>
+                <a href="{{ url_for('loja.exibir_loja') }}" class="nav-tab {% if aba_ativa == 'loja' %}active{% endif %}">
+                    Loja
+                </a>
+                <a href="{{ url_for('dashboard') }}" class="nav-tab {% if aba_ativa == 'dashboard' %}active{% endif %}">
+                    Dashboard
+                </a>
+            </nav>
+
+            <div class="saldo-badge" aria-label="Saldo atual de moedas">
+                <span class="coin-icon" aria-hidden="true">🪙</span>
+                <span class="saldo-valor" id="saldo-atual">{{ saldo }}</span>
+                <span class="saldo-label">moedas</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

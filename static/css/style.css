@@ -1,0 +1,356 @@
+:root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-muted: #f0f2f8;
+    --text: #1f2430;
+    --text-muted: #5a6478;
+    --primary: #5b4bdb;
+    --primary-hover: #4737c6;
+    --success-bg: #e7f9ef;
+    --success-border: #34a853;
+    --success-text: #165e2d;
+    --error-bg: #fdecec;
+    --error-border: #d93025;
+    --error-text: #8c1d18;
+    --border: #e1e5ef;
+    --shadow: 0 6px 20px rgba(24, 32, 56, 0.08);
+    --radius: 14px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding-top: 76px;
+}
+
+.navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 10px rgba(24, 32, 56, 0.05);
+}
+
+.navbar-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--text);
+    font-weight: 800;
+    font-size: 1.25rem;
+}
+
+.nav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nav-tab {
+    text-decoration: none;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 999px;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-tab:hover {
+    background-color: var(--surface-muted);
+    color: var(--text);
+}
+
+.nav-tab.active {
+    background-color: var(--primary);
+    color: #ffffff;
+}
+
+.saldo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #fff6d6;
+    border: 1px solid #f0d472;
+    color: #6b4e00;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 20px 48px;
+}
+
+.page-header {
+    margin-bottom: 24px;
+}
+
+.page-header h1 {
+    font-size: 1.85rem;
+    margin-bottom: 4px;
+}
+
+.subtitle {
+    color: var(--text-muted);
+}
+
+.banner-sucesso {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background-color: var(--success-bg);
+    border: 1px solid var(--success-border);
+    color: var(--success-text);
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    margin-bottom: 24px;
+    animation: popIn 0.28s ease-out;
+}
+
+.banner-icon {
+    font-size: 2rem;
+}
+
+.banner-body h2 {
+    font-size: 1.1rem;
+    margin-bottom: 2px;
+}
+
+.alerta-erro {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: var(--error-bg);
+    border: 1px solid var(--error-border);
+    color: var(--error-text);
+    padding: 14px 18px;
+    border-radius: var(--radius);
+    margin-bottom: 24px;
+    font-weight: 500;
+}
+
+.itens-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+}
+
+.item-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--shadow);
+}
+
+.item-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.item-emoji {
+    font-size: 2.2rem;
+    line-height: 1;
+}
+
+.item-comprados {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    background-color: var(--surface-muted);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.item-nome {
+    font-size: 1.15rem;
+}
+
+.item-descricao {
+    color: var(--text-muted);
+    font-size: 0.94rem;
+    flex: 1;
+}
+
+.item-rodape {
+    margin-top: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.item-custo {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.98rem;
+}
+
+.btn-comprar,
+.btn-confirmar,
+.btn-voltar-loja {
+    background-color: var(--primary);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.btn-comprar:hover,
+.btn-confirmar:hover,
+.btn-voltar-loja:hover {
+    background-color: var(--primary-hover);
+}
+
+.btn-cancelar {
+    background-color: var(--surface-muted);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.modal-compra {
+    border: none;
+    border-radius: var(--radius);
+    padding: 0;
+    max-width: 420px;
+    width: calc(100% - 32px);
+    margin: auto;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+}
+
+.modal-compra::backdrop {
+    background: rgba(15, 23, 42, 0.45);
+}
+
+.modal-form {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.modal-emoji {
+    font-size: 2rem;
+}
+
+.modal-item-nome {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+
+.modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.modal-label {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.modal-input {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 1rem;
+}
+
+.modal-resumo {
+    font-size: 0.95rem;
+}
+
+.modal-saldo-info {
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.placeholder-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    max-width: 560px;
+    margin: 24px auto;
+    text-align: center;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+@keyframes popIn {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 680px) {
+    body {
+        padding-top: 112px;
+    }
+
+    .navbar-inner {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}

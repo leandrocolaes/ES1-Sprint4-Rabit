@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Rabit — Loja de Recompensas{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1>Loja de Recompensas</h1>
+        <p class="subtitle">Troque suas moedas por recompensas merecidas após manter o foco nos estudos.</p>
+    </div>
+</section>
+
+{% if recibo %}
+<div class="banner-sucesso" role="status" aria-live="polite" id="banner-comemoracao">
+    <div class="banner-icon" aria-hidden="true">🎉</div>
+    <div class="banner-body">
+        <h2>Compra realizada com sucesso!</h2>
+        <p>
+            Você resgatou <strong>{{ recibo.quantidade }}x {{ recibo.nome_item }}</strong>
+            por <strong>{{ recibo.valor_pago }} moedas</strong>.
+            Saldo restante: <strong>{{ recibo.saldo_restante }} moedas</strong>.
+        </p>
+    </div>
+</div>
+{% endif %}
+
+{% if erro %}
+<div class="alerta-erro" role="alert" id="alerta-erro">
+    <span class="alerta-icon" aria-hidden="true">⚠️</span>
+    <span>{{ erro }}</span>
+</div>
+{% endif %}
+
+<section class="itens-grid" aria-label="Catálogo de recompensas">
+    {% for item in itens %}
+    <article class="item-card">
+        <div class="item-topo">
+            <span class="item-emoji" aria-hidden="true">{{ item.emoji }}</span>
+            <span class="item-comprados" title="Quantidade já comprada">
+                Comprados: <strong>{{ item.quantidade_comprada }}</strong>
+            </span>
+        </div>
+        <h2 class="item-nome">{{ item.nome }}</h2>
+        <p class="item-descricao">{{ item.descricao }}</p>
+        <div class="item-rodape">
+            <div class="item-custo">
+                <span aria-hidden="true">🪙</span>
+                <strong>{{ item.custo }}</strong>
+                <span>moedas</span>
+            </div>
+            <button
+                type="button"
+                class="btn-comprar"
+                data-item-id="{{ item.id }}"
+                data-item-emoji="{{ item.emoji }}"
+                data-item-nome="{{ item.nome }}"
+                data-item-custo="{{ item.custo }}"
+                onclick="abrirModalCompra(this)"
+            >
+                Comprar
+            </button>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+
+<dialog id="modal-compra" class="modal-compra" aria-labelledby="modal-titulo">
+    <form method="POST" action="{{ url_for('loja.processar_compra') }}" class="modal-form">
+        <input type="hidden" name="id_item" id="modal-item-id">
+
+        <div class="modal-header">
+            <span class="modal-emoji" id="modal-item-emoji" aria-hidden="true">🎁</span>
+            <div>
+                <h2 id="modal-titulo">Confirmar Compra</h2>
+                <p class="modal-item-nome" id="modal-item-nome"></p>
+            </div>
+        </div>
+
+        <div class="modal-body">
+            <label for="modal-quantidade" class="modal-label">Quantidade desejada:</label>
+            <input
+                type="number"
+                id="modal-quantidade"
+                name="quantidade"
+                min="1"
+                step="1"
+                value="1"
+                required
+                class="modal-input"
+            >
+            <p class="modal-resumo">
+                Total: <strong id="modal-total">0</strong> moedas
+                <span class="modal-saldo-info">(Seu saldo: {{ saldo }} moedas)</span>
+            </p>
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn-cancelar" onclick="fecharModalCompra()">Cancelar</button>
+            <button type="submit" class="btn-confirmar">Confirmar</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+(function () {
+    const dialog = document.getElementById("modal-compra");
+    const inputId = document.getElementById("modal-item-id");
+    const inputQtd = document.getElementById("modal-quantidade");
+    const elEmoji = document.getElementById("modal-item-emoji");
+    const elNome = document.getElementById("modal-item-nome");
+    const elTotal = document.getElementById("modal-total");
+    let custoUnitario = 0;
+
+    function atualizarTotal() {
+        const qtd = parseInt(inputQtd.value, 10);
+        const total = Number.isFinite(qtd) && qtd > 0 ? qtd * custoUnitario : 0;
+        elTotal.textContent = String(total);
+    }
+
+    window.abrirModalCompra = function (botao) {
+        custoUnitario = parseInt(botao.dataset.itemCusto, 10) || 0;
+        inputId.value = botao.dataset.itemId;
+        elEmoji.textContent = botao.dataset.itemEmoji || "🎁";
+        elNome.textContent = botao.dataset.itemNome + " (" + custoUnitario + " moedas/un.)";
+        inputQtd.value = "1";
+        atualizarTotal();
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "open");
+        }
+        inputQtd.focus();
+        inputQtd.select();
+    };
+
+    window.fecharModalCompra = function () {
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+    };
+
+    inputQtd.addEventListener("input", atualizarTotal);
+
+    dialog.addEventListener("click", function (evento) {
+        if (evento.target === dialog) {
+            window.fecharModalCompra();
+        }
+    });
+
+    function tocarSomFallbackWebAudio() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+            return;
+        }
+        try {
+            const ctx = new AudioCtx();
+            const notas = [523.25, 659.25, 783.99];
+            notas.forEach(function (freq, indice) {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(freq, ctx.currentTime + indice * 0.08);
+                gain.gain.setValueAtTime(0.001, ctx.currentTime + indice * 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + indice * 0.08 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + indice * 0.08 + 0.22);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime + indice * 0.08);
+                osc.stop(ctx.currentTime + indice * 0.08 + 0.24);
+            });
+        } catch (_err) {
+            // Ignora silenciosamente caso o navegador bloqueie áudio automático.
+        }
+    }
+
+    {% if recibo %}
+    (function tocarEfeitoCompra() {
+        const somUrl = "{{ url_for('static', filename='sounds/compra.mp3') }}";
+        try {
+            const audio = new Audio(somUrl);
+            let fallbackAcionado = false;
+            const acionarFallback = function () {
+                if (!fallbackAcionado) {
+                    fallbackAcionado = true;
+                    tocarSomFallbackWebAudio();
+                }
+            };
+            audio.addEventListener("error", acionarFallback, { once: true });
+            const promessa = audio.play();
+            if (promessa && typeof promessa.catch === "function") {
+                promessa.catch(acionarFallback);
+            }
+        } catch (_err) {
+            tocarSomFallbackWebAudio();
+        }
+    })();
+    {% endif %}
+})();
+</script>
+{% endblock %}
