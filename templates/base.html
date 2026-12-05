@@ -1,41 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Rabit{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rabit – {% block titulo %}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='logo.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block extra_css %}{% endblock %}
 </head>
 <body>
-    <header class="navbar">
-        <div class="navbar-inner">
-            <a href="{{ url_for('loja.exibir_loja') }}" class="brand">
-                <span class="brand-icon" aria-hidden="true">🐇</span>
-                <span class="brand-name">Rabit</span>
-            </a>
-
-            <nav class="nav-tabs" aria-label="Navegação principal">
-                <a href="{{ url_for('tarefas') }}" class="nav-tab {% if aba_ativa == 'tarefas' %}active{% endif %}">
-                    Tarefas
-                </a>
-                <a href="{{ url_for('loja.exibir_loja') }}" class="nav-tab {% if aba_ativa == 'loja' %}active{% endif %}">
-                    Loja
-                </a>
-                <a href="{{ url_for('dashboard') }}" class="nav-tab {% if aba_ativa == 'dashboard' %}active{% endif %}">
-                    Dashboard
-                </a>
-            </nav>
-
-            <div class="saldo-badge" aria-label="Saldo atual de moedas">
-                <span class="coin-icon" aria-hidden="true">🪙</span>
-                <span class="saldo-valor" id="saldo-atual">{{ saldo }}</span>
-                <span class="saldo-label">moedas</span>
-            </div>
-        </div>
-    </header>
-
-    <main class="container">
-        {% block content %}{% endblock %}
-    </main>
+  <header class="topo">
+    <div class="topo-interno">
+      <a class="marca" href="{{ url_for('loja.exibir_loja') }}" aria-label="Rabit – início">
+        <img src="{{ url_for('static', filename='logo.png') }}" alt="Rabit" class="brand-logo"><strong>Rabit</strong>
+      </a>
+      <nav class="abas" aria-label="Navegação principal">
+        <a href="{{ url_for('tarefas') }}" {% if aba_ativa == 'tarefas' %}aria-current="page"{% endif %}>Tarefas</a>
+        <a href="{{ url_for('loja.exibir_loja') }}" {% if aba_ativa == 'loja' %}aria-current="page"{% endif %}>Loja</a>
+        <a href="{{ url_for('dashboard') }}" {% if aba_ativa == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+      </nav>
+      <div class="topo-acoes">{% block acoes_topo %}{% endblock %}</div>
+    </div>
+  </header>
+  {% block faixa %}{% endblock %}
+  <main>{% block conteudo %}{% endblock %}</main>
+  <footer>Protótipo Sprint 4 · Engenharia de Software 1 · UFSCar · funciona 100% offline</footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

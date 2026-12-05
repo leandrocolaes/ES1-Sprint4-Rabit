@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Erro{% endblock %}
+{% block conteudo %}
+<div class="erro-pagina" role="alert">
+  <h1>Ops!</h1>
+  <p>{{ mensagem }}</p>
+  <p><a href="{{ url_for('dashboard') }}">Tentar novamente</a></p>
+</div>
+{% endblock %}

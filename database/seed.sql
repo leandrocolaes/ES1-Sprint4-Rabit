@@ -1,7 +1,10 @@
-INSERT INTO usuarios (nome, saldo, streak_atual)
-VALUES ('Estudante', 150, 3);
+INSERT INTO usuario (id, nome, streak_atual)
+VALUES (1, 'Estudante', 3);
 
-INSERT INTO itens (emoji, nome, descricao, custo, quantidade_comprada, data_criacao)
+INSERT INTO carteira (id, usuario_id, saldo)
+VALUES (1, 1, 150);
+
+INSERT INTO item (emoji, nome, descricao, custo, quantidade_comprada, data_criacao)
 VALUES
     ('☕', 'Café Especial', 'Uma pausa merecida para recarregar o foco nos estudos.', 30, 0, '2026-01-01 09:00:00'),
     ('🎮', '30 Minutos de Jogo', 'Meia hora livre para jogar sem culpa após cumprir metas.', 50, 0, '2026-01-02 10:00:00'),

@@ -3,7 +3,7 @@ from models.item import Item
 
 
 class ItemDAO:
-    """Data Access Object responsável pela persistência de Item."""
+    """Data Access Object responsável pela persistência de Item (tabela `item`)."""
 
     def __init__(self, db_path=None) -> None:
         self.db_path = db_path
@@ -12,12 +12,12 @@ class ItemDAO:
     def _row_to_item(row) -> Item:
         return Item(
             id=row["id"],
-            emoji=row["emoji"],
+            emoji=row["emoji"] or "😀",
             nome=row["nome"],
-            descricao=row["descricao"],
+            descricao=row["descricao"] or "",
             custo=row["custo"],
             quantidade_comprada=row["quantidade_comprada"],
-            data_criacao=row["data_criacao"],
+            data_criacao=row["data_criacao"] or "",
         )
 
     def listar_por_criacao(self) -> list[Item]:
@@ -27,7 +27,7 @@ class ItemDAO:
             rows = conn.execute(
                 """
                 SELECT id, emoji, nome, descricao, custo, quantidade_comprada, data_criacao
-                FROM itens
+                FROM item
                 ORDER BY data_criacao ASC, id ASC
                 """
             ).fetchall()
@@ -42,7 +42,7 @@ class ItemDAO:
             row = conn.execute(
                 """
                 SELECT id, emoji, nome, descricao, custo, quantidade_comprada, data_criacao
-                FROM itens
+                FROM item
                 WHERE id = ?
                 """,
                 (id_item,),
@@ -58,7 +58,7 @@ class ItemDAO:
         try:
             active_conn.execute(
                 """
-                UPDATE itens
+                UPDATE item
                 SET emoji = ?, nome = ?, descricao = ?, custo = ?, quantidade_comprada = ?, data_criacao = ?
                 WHERE id = ?
                 """,

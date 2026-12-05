@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block titulo %}Dashboard{% endblock %}
+
+{% block acoes_topo %}
+<div class="perfil" id="perfil" data-admin="false">
+  <span class="perfil-avatar" id="perfil-avatar" aria-hidden="true">U</span>
+  <span class="perfil-texto"><small>Perfil ativo</small><strong id="perfil-nome">Usuário</strong></span>
+  <button type="button" class="btn-perfil" id="btn-perfil">Alternar para Administrador</button>
+</div>
+{% endblock %}
+
+{% block faixa %}
+<div class="faixa-admin" id="faixa-admin" hidden>
+  Modo Administrador ativo · as métricas e controles da economia local estão visíveis
+</div>
+{% endblock %}
+
+{% block conteudo %}
+<section class="page-header">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="subtitle">Acompanhe sua ofensiva, constância nos hábitos, metas e movimentação de moedas.</p>
+  </div>
+</section>
+
+<div class="barra-filtros" id="barra-filtros">
+  <div class="grupo"><span class="grupo-rotulo" id="rot-periodo">Período</span>
+    <div class="segmento" id="filtro-periodo" role="group" aria-labelledby="rot-periodo"></div></div>
+  <div class="grupo grupo-cat"><span class="grupo-rotulo" id="rot-cat">Categoria</span>
+    <div class="chips" id="filtro-categoria" role="group" aria-labelledby="rot-cat"></div></div>
+  <span class="status" id="status" aria-live="polite"></span>
+</div>
+
+<div class="alerta" id="alerta" role="alert" hidden></div>
+<div class="alerta" id="erro-geral" role="alert" hidden></div>
+
+<div class="paineis" id="paineis">
+  <section class="kpis" aria-label="Indicadores principais">
+    <button type="button" class="kpi" data-detalhe="streak" aria-label="Ofensiva: ver detalhes">
+      <span class="kpi-rotulo">Ofensiva atual</span>
+      <span class="kpi-valor"><span id="v-streak">0</span><small id="u-streak">dias</small></span>
+      <span class="kpi-sub" id="s-streak"></span>
+    </button>
+    <button type="button" class="kpi" data-detalhe="taxa" aria-label="Taxa de conclusão: ver detalhes">
+      <span class="kpi-rotulo">Taxa de conclusão</span>
+      <span class="kpi-valor"><span id="v-taxa">—</span></span>
+      <span class="kpi-sub" id="s-taxa"></span>
+    </button>
+    <button type="button" class="kpi kpi-moeda" data-detalhe="saldo" aria-label="Saldo de moedas: ver detalhes">
+      <span class="kpi-rotulo">Saldo de moedas</span>
+      <span class="kpi-valor"><i class="moeda" aria-hidden="true"></i><span id="v-saldo">0</span></span>
+      <span class="kpi-sub" id="s-saldo"></span>
+    </button>
+    <button type="button" class="kpi" data-detalhe="metas" aria-label="Progresso das metas: ver detalhes">
+      <span class="kpi-rotulo">Progresso de metas</span>
+      <span class="kpi-valor"><span id="v-metas">—</span><small>atingidas</small></span>
+      <span class="kpi-progresso" aria-hidden="true"><i id="b-metas"></i></span>
+      <span class="kpi-sub" id="s-metas"></span>
+    </button>
+  </section>
+
+  <section class="linha-graficos">
+    <article class="cartao cartao-grande">
+      <header class="cartao-cab"><h2>Evolução da constância</h2><p id="leg-linha">Tarefas concluídas por dia</p></header>
+      <div id="grafico-linha" class="grafico"></div>
+    </article>
+    <article class="cartao">
+      <header class="cartao-cab"><h2>Desempenho por categoria</h2><p>Concluídas · % no prazo</p></header>
+      <div id="grafico-barras"></div>
+    </article>
+  </section>
+
+  <section class="linha-graficos">
+    <article class="cartao cartao-grande">
+      <header class="cartao-cab"><h2>Calendário de atividade</h2><p>Últimas 16 semanas · clique em um dia</p></header>
+      <div id="grafico-calor" class="grafico"></div>
+      <div class="legenda-calor" aria-hidden="true"><span>menos</span><i class="n0"></i><i class="n1"></i><i class="n2"></i><i class="n3"></i><i class="n4"></i><span>mais</span></div>
+    </article>
+    <article class="cartao">
+      <header class="cartao-cab"><h2>Resumo geral</h2><p>Sem filtros</p></header>
+      <table class="resumo" id="resumo"></table>
+      <p class="nota-prazo" id="fora-prazo"></p>
+      <h3 class="subtitulo">Itens mais comprados</h3>
+      <ol class="ranking" id="ranking"></ol>
+    </article>
+  </section>
+
+  <section class="cartao economia" id="economia" hidden aria-labelledby="t-economia">
+    <header class="cartao-cab">
+      <h2 id="t-economia">Economia local <span class="selo-admin">Somente Administrador</span></h2>
+      <p>Métricas e controles da economia de moedas</p>
+    </header>
+    <div class="economia-grade">
+      <div class="mini"><span>Saldo atual</span><strong class="ouro" id="e-saldo">0</strong></div>
+      <div class="mini"><span>Ganho total</span><strong class="ouro" id="e-ganho-total">0</strong></div>
+      <div class="mini"><span>Gasto total</span><strong id="e-gasto-total">0</strong></div>
+      <div class="mini"><span id="e-rot-periodo">No período</span><strong id="e-periodo">0</strong></div>
+    </div>
+    <div class="economia-corpo">
+      <form id="form-saldo" class="form-saldo" novalidate>
+        <label for="in-saldo">Definir saldo de moedas</label>
+        <div class="form-linha">
+          <input id="in-saldo" type="number" min="0" step="1" inputmode="numeric" placeholder="Ex.: 150" autocomplete="off">
+          <button type="submit" class="btn">Aplicar</button>
+        </div>
+        <p class="msg" id="msg-saldo" role="status"></p>
+      </form>
+      <table class="tabela-itens"><thead><tr><th>Item</th><th>Qtd</th><th>Moedas gastas</th></tr></thead><tbody id="e-itens"></tbody></table>
+    </div>
+  </section>
+</div>
+
+<div class="dica" id="dica" role="tooltip" hidden></div>
+
+<aside class="gaveta" id="gaveta" aria-hidden="true" aria-labelledby="g-titulo">
+  <div class="gaveta-cab"><h2 id="g-titulo">Detalhes</h2><button type="button" class="fechar" id="g-fechar" aria-label="Fechar detalhes">×</button></div>
+  <div class="gaveta-corpo" id="g-corpo"></div>
+</aside>
+<div class="veu" id="veu" hidden></div>
+
+<dialog id="dlg-pin" aria-labelledby="t-pin">
+  <form id="form-pin" novalidate>
+    <h2 id="t-pin">Ativar perfil Administrador</h2>
+    <p class="suave">Digite o PIN de 5 dígitos para desbloquear as métricas e controles da economia.</p>
+    <label for="in-pin">PIN</label>
+    <input id="in-pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="erro-pin">
+    <p class="msg erro" id="erro-pin" role="alert"></p>
+    <div class="acoes"><button type="button" class="btn btn-sec" data-fechar>Cancelar</button><button type="submit" class="btn">Desbloquear</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-criar" aria-labelledby="t-criar">
+  <form id="form-criar" novalidate>
+    <h2 id="t-criar">Crie o PIN do Administrador</h2>
+    <p class="suave">Primeira utilização: defina o PIN e uma pergunta de segurança para recuperá-lo.</p>
+    <label for="c-pin">PIN (5 dígitos)</label>
+    <input id="c-pin" type="password" inputmode="numeric" maxlength="5" autocomplete="off">
+    <label for="c-pergunta">Pergunta de segurança (até 50 caracteres)</label>
+    <input id="c-pergunta" type="text" maxlength="50" autocomplete="off">
+    <label for="c-resposta">Resposta (uma palavra, até 10 caracteres)</label>
+    <input id="c-resposta" type="text" maxlength="10" autocomplete="off">
+    <p class="msg erro" id="erro-criar" role="alert"></p>
+    <div class="acoes"><button type="button" class="btn btn-sec" data-fechar>Cancelar</button><button type="submit" class="btn">Criar PIN</button></div>
+  </form>
+</dialog>
+
+<script id="dados-iniciais" type="application/json">{{ inicial|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='dashboard.js') }}"></script>{% endblock %}
