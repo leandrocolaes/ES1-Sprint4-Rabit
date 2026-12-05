@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block titulo %}Tarefas{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+{% endblock %}
+
+{% block acoes_topo %}
+<div class="saldo-badge" aria-label="Saldo atual de moedas">
+    <span class="coin-icon" aria-hidden="true">🪙</span>
+    <span class="saldo-valor" id="saldo-atual">{{ saldo }}</span>
+    <span class="saldo-label">moedas</span>
+</div>
+{% endblock %}
+
+{% block faixa %}
+{% if perfil_ativo and perfil_ativo.administrador %}
+<div class="faixa-admin">
+    Modo Administrador ativo · criação de tarefas está disponível apenas no perfil Usuário (alterne na aba Dashboard).
+</div>
+{% endif %}
+{% endblock %}
+
+{% block conteudo %}
+{% set rotulos_prioridade = {'ALTA': 'Alta', 'MEDIA': 'Média', 'BAIXA': 'Baixa'} %}
+{% set rotulos_repeticao = {'NENHUMA': 'Nenhuma', 'DIARIA': 'Diária', 'SEMANAL': 'Semanal', 'MENSAL': 'Mensal'} %}
+{% set is_admin = perfil_ativo and perfil_ativo.administrador %}
+
+<section class="page-header tarefas-header">
+    <div>
+        <h1>Minhas Tarefas</h1>
+        <p class="subtitle">Organize seus hábitos e compromissos e ganhe moedas ao concluí-los.</p>
+    </div>
+    <div>
+        {% if is_admin %}
+        <button
+            type="button"
+            class="btn-adicionar btn-desabilitado"
+            id="btn-adicionar-tarefa"
+            disabled
+            title="Desative o perfil Administrador para criar tarefas."
+        >
+            + Adicionar
+        </button>
+        {% else %}
+        <button
+            type="button"
+            class="btn-adicionar"
+            id="btn-adicionar-tarefa"
+            onclick="abrirModalTarefa()"
+        >
+            + Adicionar
+        </button>
+        {% endif %}
+    </div>
+</section>
+
+{% if sucesso %}
+<div class="banner-sucesso" role="status" aria-live="polite" id="banner-sucesso-tarefa">
+    <div class="banner-icon" aria-hidden="true">✅</div>
+    <div class="banner-body">
+        <h2>{{ sucesso }}</h2>
+    </div>
+</div>
+{% endif %}
+
+{% if erro %}
+<div class="alerta-erro" role="alert" id="alerta-erro-tarefa">
+    <span class="alerta-icon" aria-hidden="true">⚠️</span>
+    <span>{{ erro }}</span>
+</div>
+{% endif %}
+
+<section class="barra-filtros" aria-label="Ordenação da lista de tarefas">
+    <div class="grupo">
+        <span class="grupo-rotulo">Ordenar por</span>
+        <div class="segmento segmento-links" role="group" aria-label="Critério de ordenação">
+            <a
+                href="{{ url_for('tarefas', ordenar_por='PRIORIDADE') }}"
+                class="seg-link {% if criterio_atual.value == 'PRIORIDADE' %}ativo{% endif %}"
+                aria-current="{% if criterio_atual.value == 'PRIORIDADE' %}true{% else %}false{% endif %}"
+            >
+                Prioridade
+            </a>
+            <a
+                href="{{ url_for('tarefas', ordenar_por='PRAZO') }}"
+                class="seg-link {% if criterio_atual.value == 'PRAZO' %}ativo{% endif %}"
+                aria-current="{% if criterio_atual.value == 'PRAZO' %}true{% else %}false{% endif %}"
+            >
+                Prazo
+            </a>
+            <a
+                href="{{ url_for('tarefas', ordenar_por='DATA_CRIACAO') }}"
+                class="seg-link {% if criterio_atual.value == 'DATA_CRIACAO' %}ativo{% endif %}"
+                aria-current="{% if criterio_atual.value == 'DATA_CRIACAO' %}true{% else %}false{% endif %}"
+            >
+                Data de criação
+            </a>
+        </div>
+    </div>
+    <span class="status">{{ tarefas|length }} {% if tarefas|length == 1 %}tarefa{% else %}tarefas{% endif %}</span>
+</section>
+
+{% if tarefas %}
+<section class="tarefas-lista" aria-label="Lista de tarefas">
+    {% for tarefa in tarefas %}
+    {% set prio_val = tarefa.prioridade.value if tarefa.prioridade.value is defined else tarefa.prioridade %}
+    {% set rep_val = tarefa.repeticao.value if tarefa.repeticao.value is defined else tarefa.repeticao %}
+    <article class="tarefa-card">
+        <div class="tarefa-topo">
+            <h2 class="tarefa-nome">{{ tarefa.nome }}</h2>
+            <div class="tarefa-badges">
+                <span class="badge-prioridade prioridade-{{ prio_val|lower }}">
+                    {{ rotulos_prioridade.get(prio_val, prio_val) }}
+                </span>
+                <span class="badge-recompensa" title="Recompensa ao concluir">
+                    🪙 {{ tarefa.recompensa }} moedas
+                </span>
+            </div>
+        </div>
+
+        {% if tarefa.descricao %}
+        <p class="tarefa-descricao">{{ tarefa.descricao }}</p>
+        {% endif %}
+
+        <div class="tarefa-meta">
+            <span class="meta-item">
+                <strong>Prazo:</strong>
+                {% if tarefa.data_fim %}
+                    {{ tarefa.data_fim.strftime('%d/%m/%Y %H:%M') }}
+                {% else %}
+                    Sem prazo
+                {% endif %}
+            </span>
+            <span class="meta-item">
+                <strong>Repetição:</strong> {{ rotulos_repeticao.get(rep_val, rep_val) }}
+            </span>
+            <span class="meta-item">
+                <strong>Criada em:</strong> {{ tarefa.data_criacao.strftime('%d/%m/%Y %H:%M') }}
+            </span>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<section class="placeholder-card" aria-label="Lista de tarefas vazia">
+    <h2>Nenhuma tarefa cadastrada</h2>
+    <p class="subtitle">Clique em <strong>+ Adicionar</strong> para registrar sua primeira tarefa ou hábito.</p>
+</section>
+{% endif %}
+
+<dialog id="modal-nova-tarefa" class="modal-compra modal-tarefa" aria-labelledby="modal-tarefa-titulo">
+    <form method="POST" action="{{ url_for('criar_tarefa') }}" class="modal-form" id="form-nova-tarefa" novalidate>
+        <input type="hidden" name="ordenar_por" value="{{ criterio_atual.value }}">
+
+        <div class="modal-header">
+            <span class="modal-emoji" aria-hidden="true">📝</span>
+            <div>
+                <h2 id="modal-tarefa-titulo">Nova Tarefa</h2>
+                <p class="modal-item-nome">Preencha os dados do compromisso ou hábito.</p>
+            </div>
+        </div>
+
+        {% if erro and abrir_modal %}
+        <div class="alerta-erro alerta-modal" role="alert">
+            <span class="alerta-icon" aria-hidden="true">⚠️</span>
+            <span>{{ erro }}</span>
+        </div>
+        {% endif %}
+
+        <div class="modal-body">
+            <label for="tarefa-nome" class="modal-label">Nome da tarefa *</label>
+            <input
+                type="text"
+                id="tarefa-nome"
+                name="nome"
+                required
+                placeholder="Ex.: Estudar Engenharia de Software"
+                value="{{ form_dados.get('nome', '') }}"
+                class="modal-input"
+            >
+
+            <label for="tarefa-descricao" class="modal-label">Descrição</label>
+            <textarea
+                id="tarefa-descricao"
+                name="descricao"
+                rows="3"
+                placeholder="Detalhes opcionais sobre a tarefa"
+                class="modal-input modal-textarea"
+            >{{ form_dados.get('descricao', '') }}</textarea>
+
+            <div class="form-duas-colunas">
+                <div>
+                    <label for="tarefa-data-fim" class="modal-label">Data/hora de fim</label>
+                    <input
+                        type="datetime-local"
+                        id="tarefa-data-fim"
+                        name="data_fim"
+                        value="{{ form_dados.get('data_fim', '') }}"
+                        class="modal-input"
+                    >
+                </div>
+                <div>
+                    <label for="tarefa-recompensa" class="modal-label">Recompensa (moedas)</label>
+                    <input
+                        type="number"
+                        id="tarefa-recompensa"
+                        name="recompensa"
+                        min="0"
+                        step="1"
+                        placeholder="0 (padrão)"
+                        value="{{ form_dados.get('recompensa', '') }}"
+                        class="modal-input"
+                    >
+                </div>
+            </div>
+
+            <div class="form-duas-colunas">
+                <div>
+                    <label for="tarefa-repeticao" class="modal-label">Repetição</label>
+                    {% set rep_sel = form_dados.get('repeticao', 'NENHUMA') %}
+                    <select id="tarefa-repeticao" name="repeticao" class="modal-input">
+                        <option value="NENHUMA" {% if rep_sel == 'NENHUMA' %}selected{% endif %}>Nenhuma</option>
+                        <option value="DIARIA" {% if rep_sel == 'DIARIA' %}selected{% endif %}>Diária</option>
+                        <option value="SEMANAL" {% if rep_sel == 'SEMANAL' %}selected{% endif %}>Semanal</option>
+                        <option value="MENSAL" {% if rep_sel == 'MENSAL' %}selected{% endif %}>Mensal</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="tarefa-prioridade" class="modal-label">Prioridade</label>
+                    {% set prio_sel = form_dados.get('prioridade', 'BAIXA') %}
+                    <select id="tarefa-prioridade" name="prioridade" class="modal-input">
+                        <option value="BAIXA" {% if prio_sel == 'BAIXA' %}selected{% endif %}>Baixa</option>
+                        <option value="MEDIA" {% if prio_sel == 'MEDIA' %}selected{% endif %}>Média</option>
+                        <option value="ALTA" {% if prio_sel == 'ALTA' %}selected{% endif %}>Alta</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="btn-cancelar" onclick="cancelarNovaTarefa()">Cancelar</button>
+            <button type="submit" class="btn-confirmar">Confirmar</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const dialog = document.getElementById("modal-nova-tarefa");
+    const form = document.getElementById("form-nova-tarefa");
+    const inputNome = document.getElementById("tarefa-nome");
+
+    /** Abre o modal de criação de tarefa e foca no campo Nome. */
+    window.abrirModalTarefa = function () {
+        if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute("open", "open");
+        }
+        if (inputNome) {
+            inputNome.focus();
+        }
+    };
+
+    /** Descarta os dados preenchidos no formulário e fecha o modal sem salvar (UC.02). */
+    window.cancelarNovaTarefa = function () {
+        if (form) {
+            form.reset();
+            form.querySelectorAll("input[type='text'], input[type='number'], input[type='datetime-local'], textarea")
+                .forEach(function (el) { el.value = ""; });
+            const selRep = document.getElementById("tarefa-repeticao");
+            const selPrio = document.getElementById("tarefa-prioridade");
+            if (selRep) selRep.value = "NENHUMA";
+            if (selPrio) selPrio.value = "BAIXA";
+        }
+        if (typeof dialog.close === "function") {
+            dialog.close();
+        } else {
+            dialog.removeAttribute("open");
+        }
+    };
+
+    dialog.addEventListener("click", function (evento) {
+        if (evento.target === dialog) {
+            window.cancelarNovaTarefa();
+        }
+    });
+
+    {% if abrir_modal %}
+    window.abrirModalTarefa();
+    {% endif %}
+})();
+</script>
+{% endblock %}

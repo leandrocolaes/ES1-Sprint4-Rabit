@@ -3,6 +3,7 @@ from controllers.economia_controller import EconomiaController
 from controllers.loja_controller import LojaController
 from controllers.perfil_controller import PerfilController
 from controllers.pin_controller import PinController
+from controllers.tarefa_controller import TarefaController
 
 __all__ = [
     "DashboardController",
@@ -10,4 +11,5 @@ __all__ = [
     "LojaController",
     "PerfilController",
     "PinController",
+    "TarefaController",
 ]

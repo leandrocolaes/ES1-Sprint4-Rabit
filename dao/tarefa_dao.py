@@ -7,8 +7,12 @@ from models.enums import Categoria, CriterioOrganizacao, Prioridade, Repeticao
 
 
 class TarefaDAO(BaseDAO):
+    """DAO responsável pela persistência e consulta de tarefas no SQLite."""
+
     def buscar_todas(self, ordenar_por: CriterioOrganizacao = CriterioOrganizacao.PRIORIDADE) -> list[Tarefa]:
-        """Lista todas as tarefas ordenadas pelo critério informado (contrato do diagrama R1)."""
+        """Retorna todas as tarefas ordenadas por prioridade, prazo ou data de criação (U.01)."""
+        if isinstance(ordenar_por, str):
+            ordenar_por = CriterioOrganizacao(ordenar_por)
         if ordenar_por is CriterioOrganizacao.PRAZO:
             ordem_sql = "CASE WHEN data_fim IS NULL THEN 1 ELSE 0 END ASC, data_fim ASC, id ASC"
         elif ordenar_por is CriterioOrganizacao.DATA_CRIACAO:
@@ -42,7 +46,7 @@ class TarefaDAO(BaseDAO):
         categoria: Categoria | None = None,
         agora: datetime | None = None,
     ) -> int:
-        """Tarefas ainda NÃO concluídas cujo prazo está no intervalo e já passou."""
+        """Conta tarefas ainda abertas cujo prazo está no intervalo informado e já venceu."""
         agora = agora or datetime.now()
         extra, args = (" AND categoria = ?", [categoria.name]) if categoria else ("", [])
         with self._conexao() as con:
@@ -53,7 +57,7 @@ class TarefaDAO(BaseDAO):
             ).fetchone()[0]
 
     def inserir(self, tarefa: Tarefa) -> Tarefa:
-        """Usado pela U.02 (criar tarefa) e pelo seed."""
+        """Persiste uma nova tarefa no banco de dados e preenche seu `id` gerado (U.02)."""
         repeticao_val = tarefa.repeticao.value if isinstance(tarefa.repeticao, Repeticao) else str(tarefa.repeticao)
         prioridade_val = tarefa.prioridade.value if isinstance(tarefa.prioridade, Prioridade) else str(tarefa.prioridade)
         with self._conexao() as con:

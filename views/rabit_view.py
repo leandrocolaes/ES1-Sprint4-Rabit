@@ -1,7 +1,14 @@
+from datetime import datetime
+
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
 from controllers.loja_controller import LojaController
+from controllers.tarefa_controller import TarefaController
+from models.entidades import Tarefa
+from models.enums import CriterioOrganizacao, Prioridade, Repeticao
 from models.exceptions import (
+    DadosInvalidosException,
+    ErroPersistenciaException,
     ItemNaoEncontradoException,
     PermissaoNegadaException,
     QuantidadeInvalidaException,
@@ -15,9 +22,20 @@ from models.recibo_compra import ReciboCompra
 class RabitView:
     """Camada de visualização principal do Rabit (alinhada ao diagrama R1 + PRG Flask)."""
 
-    def __init__(self, controller: LojaController, dashboard_view=None) -> None:
+    def __init__(
+        self,
+        controller: LojaController,
+        dashboard_view=None,
+        tarefa_controller: TarefaController | None = None,
+    ) -> None:
+        """Inicializa a view principal com os controladores de Loja, Dashboard e Tarefas."""
         self.controller = controller
         self.dashboard_view = dashboard_view
+        self.tarefa_controller = (
+            tarefa_controller
+            if tarefa_controller is not None
+            else TarefaController(db_path=controller.db_path, sessao=getattr(controller, "sessao", None))
+        )
         self.blueprint = Blueprint("loja", __name__)
         self.blueprint.add_url_rule("/loja", endpoint="exibir_loja", view_func=self.exibir_aba_loja, methods=["GET"])
         self.blueprint.add_url_rule(
@@ -27,9 +45,10 @@ class RabitView:
             methods=["POST"],
         )
 
-    def exibir_erro(self, mensagem: str) -> None:
+    def exibir_erro(self, mensagem: str, escopo: str = "loja") -> None:
         """Armazena uma mensagem amigável de erro na sessão para exibição após redirect."""
-        session["erro_loja"] = mensagem
+        chave = "erro_tarefa" if escopo == "tarefas" else "erro_loja"
+        session[chave] = mensagem
 
     def exibir_comemoracao(self, recibo: ReciboCompra) -> None:
         """Registra o recibo de compra na sessão para exibir o banner de comemoração e acionar o som."""
@@ -81,14 +100,167 @@ class RabitView:
         )
 
     def exibir_aba_tarefas(self):
-        """Exibe a aba Tarefas (placeholder até a integração do módulo de Tarefas)."""
-        return render_template(
-            "placeholder.html",
-            titulo="Tarefas",
-            descricao="O módulo de Tarefas está em desenvolvimento e será integrado em breve.",
-            aba_ativa="tarefas",
-            saldo=self.controller.obter_saldo_atual(),
+        """Exibe a aba Tarefas inicialmente ordenada por prioridade ou pelo critério selecionado (U.01)."""
+        criterio_param = request.args.get("ordenar_por")
+        return self.selecionar_ordenacao(criterio_param or CriterioOrganizacao.PRIORIDADE)
+
+    def selecionar_ordenacao(self, criterio: CriterioOrganizacao | str):
+        """Reordena a lista de tarefas conforme o critério escolhido (PRIORIDADE, PRAZO ou DATA_CRIACAO)."""
+        try:
+            criterio_enum = (
+                criterio
+                if isinstance(criterio, CriterioOrganizacao)
+                else CriterioOrganizacao(str(criterio).upper())
+            )
+        except ValueError:
+            criterio_enum = CriterioOrganizacao.PRIORIDADE
+            self.exibir_erro("Critério de ordenação inválido. Exibindo por prioridade.", escopo="tarefas")
+
+        try:
+            tarefas = self.tarefa_controller.listar_tarefas(criterio_enum)
+        except ErroPersistenciaException as exc:
+            self.exibir_erro(str(exc), escopo="tarefas")
+            tarefas = []
+
+        return self.exibir_lista_tarefas(tarefas, criterio_atual=criterio_enum)
+
+    def exibir_lista_tarefas(
+        self,
+        tarefas: list[Tarefa],
+        criterio_atual: CriterioOrganizacao = CriterioOrganizacao.PRIORIDADE,
+    ):
+        """Renderiza a aba Tarefas com a listagem, ordenação ativa e estado do formulário de criação."""
+        saldo = self.controller.obter_saldo_atual()
+        erro = session.pop("erro_tarefa", None)
+        sucesso = session.pop("sucesso_tarefa", None)
+        form_dados = session.pop("form_tarefa", None)
+        abrir_modal = session.pop("abrir_modal_tarefa", False)
+        perfil_ativo = (
+            self.controller.sessao.descrever()
+            if getattr(self.controller, "sessao", None) is not None
+            else None
         )
+        return render_template(
+            "tarefas.html",
+            tarefas=tarefas,
+            criterio_atual=criterio_atual,
+            criterios=CriterioOrganizacao,
+            prioridades=Prioridade,
+            repeticoes=Repeticao,
+            saldo=saldo,
+            erro=erro,
+            sucesso=sucesso,
+            form_dados=form_dados or {},
+            abrir_modal=abrir_modal,
+            perfil_ativo=perfil_ativo,
+            aba_ativa="tarefas",
+        )
+
+    def solicitar_nova_tarefa(self):
+        """Verifica permissão do perfil ativo e solicita abertura do formulário de nova tarefa (U.02)."""
+        sessao = getattr(self.tarefa_controller, "sessao", None)
+        if sessao is not None and not sessao.perfil_ativo().pode_criar_tarefa():
+            self.exibir_erro("Administrador ativo. Desative antes de prosseguir.", escopo="tarefas")
+            return redirect(url_for("tarefas"))
+
+        session["abrir_modal_tarefa"] = True
+        return redirect(url_for("tarefas"))
+
+    def confirmar_nova_tarefa(
+        self,
+        nome: str,
+        descricao: str | None = None,
+        data_fim: datetime | None = None,
+        recompensa: int | None = None,
+        repeticao: Repeticao | str | None = None,
+        prioridade: Prioridade | str | None = None,
+    ) -> Tarefa:
+        """Aciona o TarefaController para validar e cadastrar uma nova tarefa (U.02)."""
+        return self.tarefa_controller.criar_tarefa(
+            nome=nome,
+            descricao=descricao,
+            data_fim=data_fim,
+            recompensa=recompensa,
+            repeticao=repeticao,
+            prioridade=prioridade,
+        )
+
+    def cancelar_nova_tarefa(self):
+        """Descarta dados temporários do formulário de nova tarefa e retorna à lista sem salvar (U.02)."""
+        session.pop("form_tarefa", None)
+        session.pop("abrir_modal_tarefa", None)
+        return redirect(url_for("tarefas"))
+
+    def processar_nova_tarefa(self):
+        """Processa o envio do formulário de criação de tarefa (PRG), preservando dados em caso de erro."""
+        ordenar_por = request.form.get("ordenar_por") or CriterioOrganizacao.PRIORIDADE.value
+        nome = request.form.get("nome", "")
+        descricao = request.form.get("descricao", "")
+        data_fim_raw = (request.form.get("data_fim") or "").strip()
+        recompensa_raw = (request.form.get("recompensa") or "").strip()
+        repeticao_raw = (request.form.get("repeticao") or "").strip()
+        prioridade_raw = (request.form.get("prioridade") or "").strip()
+
+        dados_preservados = {
+            "nome": nome,
+            "descricao": descricao,
+            "data_fim": data_fim_raw,
+            "recompensa": recompensa_raw,
+            "repeticao": repeticao_raw or Repeticao.NENHUMA.value,
+            "prioridade": prioridade_raw or Prioridade.BAIXA.value,
+        }
+
+        try:
+            data_fim = self._converter_data_fim(data_fim_raw)
+            recompensa = self._converter_recompensa(recompensa_raw)
+            self.confirmar_nova_tarefa(
+                nome=nome,
+                descricao=descricao,
+                data_fim=data_fim,
+                recompensa=recompensa,
+                repeticao=repeticao_raw or None,
+                prioridade=prioridade_raw or None,
+            )
+            session["sucesso_tarefa"] = "Tarefa criada com sucesso!"
+            session.pop("form_tarefa", None)
+            session.pop("abrir_modal_tarefa", None)
+        except PermissaoNegadaException as exc:
+            self.exibir_erro(str(exc), escopo="tarefas")
+            session.pop("abrir_modal_tarefa", None)
+        except (DadosInvalidosException, RegraNegocioException, ErroPersistenciaException) as exc:
+            self.exibir_erro(str(exc), escopo="tarefas")
+            session["form_tarefa"] = dados_preservados
+            session["abrir_modal_tarefa"] = True
+        except Exception:
+            self.exibir_erro("Não foi possível criar a tarefa agora. Tente novamente.", escopo="tarefas")
+            session["form_tarefa"] = dados_preservados
+            session["abrir_modal_tarefa"] = True
+
+        return redirect(url_for("tarefas", ordenar_por=ordenar_por))
+
+    @staticmethod
+    def _converter_data_fim(valor: str) -> datetime | None:
+        """Converte a string de data/hora do formulário para `datetime` (ou `None` se vazia)."""
+        if not valor:
+            return None
+        for formato in ("%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%d/%m/%Y %H:%M"):
+            try:
+                return datetime.strptime(valor, formato)
+            except ValueError:
+                continue
+        raise DadosInvalidosException("Informe uma data/hora de fim válida.")
+
+    @staticmethod
+    def _converter_recompensa(valor: str) -> int | None:
+        """Converte o campo de recompensa em inteiro (ou `None` para aplicar o padrão 0)."""
+        if not valor:
+            return None
+        try:
+            return int(valor)
+        except ValueError as erro:
+            raise DadosInvalidosException(
+                "A recompensa deve ser um número inteiro maior ou igual a zero."
+            ) from erro
 
     def confirmar_compra(self, id_item: int, qtd: int) -> ReciboCompra:
         """Aciona o controller para efetivar a compra de `qtd` unidades do item."""

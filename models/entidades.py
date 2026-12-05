@@ -90,6 +90,8 @@ class Administrador(Perfil):
 
 @dataclass
 class Tarefa:
+    """Representa uma tarefa ou hábito cadastrado pelo usuário no Rabit."""
+
     nome: str
     data_criacao: datetime
     id: int | None = None
@@ -101,10 +103,33 @@ class Tarefa:
     categoria: Categoria = Categoria.GERAL
 
     def validar(self, agora: datetime | None = None) -> None:
+        """Valida nome obrigatório, recompensa não negativa, prazo futuro e enums da tarefa."""
         if not isinstance(self.nome, str) or not self.nome.strip():
             raise DadosInvalidosException("O nome da tarefa é obrigatório.")
         if isinstance(self.recompensa, bool) or not isinstance(self.recompensa, int) or self.recompensa < 0:
             raise DadosInvalidosException("A recompensa deve ser um inteiro maior ou igual a zero.")
+
+        referencia = agora if agora is not None else datetime.now()
+        if self.data_fim is not None and self.data_fim < referencia:
+            raise DadosInvalidosException(
+                "A data/hora de fim não pode ser anterior à data e hora atuais."
+            )
+
+        if isinstance(self.prioridade, str):
+            try:
+                self.prioridade = Prioridade(self.prioridade)
+            except ValueError as erro:
+                raise DadosInvalidosException("Prioridade inválida.") from erro
+        elif not isinstance(self.prioridade, Prioridade):
+            raise DadosInvalidosException("Prioridade inválida.")
+
+        if isinstance(self.repeticao, str):
+            try:
+                self.repeticao = Repeticao(self.repeticao)
+            except ValueError as erro:
+                raise DadosInvalidosException("Repetição inválida.") from erro
+        elif not isinstance(self.repeticao, Repeticao):
+            raise DadosInvalidosException("Repetição inválida.")
 
     def atualizar_dados(
         self,
@@ -115,6 +140,7 @@ class Tarefa:
         repeticao: Repeticao | str,
         prioridade: Prioridade | str,
     ) -> None:
+        """Atualiza os campos editáveis da tarefa (preservando data_criacao) e revalida os dados."""
         self.nome = nome
         self.descricao = descricao
         self.data_fim = data_fim
@@ -124,10 +150,12 @@ class Tarefa:
         self.validar()
 
     def esta_vencida(self, agora: datetime | None = None) -> bool:
+        """Retorna True se a tarefa possui prazo definido e ele já passou em relação a `agora`."""
         referencia = agora or datetime.now()
         return self.data_fim is not None and self.data_fim < referencia
 
     def concluida_no_prazo(self, agora: datetime | None = None) -> bool:
+        """Retorna True se a tarefa não tem prazo ou foi concluída até a data/hora limite."""
         referencia = agora or datetime.now()
         return self.data_fim is None or referencia <= self.data_fim
 

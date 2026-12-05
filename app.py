@@ -8,6 +8,7 @@ from controllers.economia_controller import EconomiaController
 from controllers.loja_controller import LojaController
 from controllers.perfil_controller import PerfilController
 from controllers.pin_controller import PinController
+from controllers.tarefa_controller import TarefaController
 from dao.administrador_dao import AdministradorDAO
 from dao.carteira_dao import CarteiraDAO
 from dao.compra_dao import CompraDAO
@@ -70,7 +71,17 @@ def create_app(db_path=None, registrar_uso: bool = False, relogio=None) -> Flask
         EconomiaController(sessao, carteira_dao),
     )
 
-    rabit_view = RabitView(loja_controller, dashboard_view=dashboard_view)
+    tarefa_controller = TarefaController(
+        db_path=db_path,
+        tarefa_dao=tarefa_dao,
+        sessao=sessao,
+        relogio=relogio,
+    )
+    rabit_view = RabitView(
+        loja_controller,
+        dashboard_view=dashboard_view,
+        tarefa_controller=tarefa_controller,
+    )
     app.register_blueprint(rabit_view.blueprint)
 
     if registrar_uso:
@@ -86,9 +97,25 @@ def create_app(db_path=None, registrar_uso: bool = False, relogio=None) -> Flask
     def dashboard_pagina():
         return rabit_view.exibir_aba_dashboard()
 
-    @app.route("/tarefas")
+    @app.route("/tarefas", methods=["GET"])
     def tarefas():
+        """Exibe a aba de Tarefas com ordenação selecionável (U.01)."""
         return rabit_view.exibir_aba_tarefas()
+
+    @app.route("/tarefas/nova", methods=["GET"])
+    def nova_tarefa():
+        """Solicita abertura do formulário de nova tarefa verificando permissão do perfil (U.02)."""
+        return rabit_view.solicitar_nova_tarefa()
+
+    @app.route("/tarefas/criar", methods=["POST"])
+    def criar_tarefa():
+        """Processa a criação de uma nova tarefa via formulário (U.02)."""
+        return rabit_view.processar_nova_tarefa()
+
+    @app.route("/tarefas/cancelar", methods=["POST"])
+    def cancelar_tarefa():
+        """Cancela a criação de tarefa descartando os dados preenchidos (U.02)."""
+        return rabit_view.cancelar_nova_tarefa()
 
     # ---- API JSON do Dashboard, Perfis, PIN e Economia (U.07 / U.08 / A.03)
     @app.get("/api/dashboard")

@@ -268,3 +268,188 @@
         transform: translateY(0);
     }
 }
+
+/* ---------- Estilos da aba Tarefas (U.01 e U.02) ---------- */
+
+.tarefas-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.btn-adicionar {
+    background-color: var(--marca, #5b4bdb);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-adicionar:hover:not(:disabled) {
+    background-color: var(--marca-hover, #4737c6);
+}
+
+.btn-desabilitado,
+.btn-adicionar:disabled {
+    background-color: var(--borda, #e1e5ef);
+    color: var(--suave, #5a6478);
+    cursor: not-allowed;
+}
+
+.segmento-links {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.seg-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    color: var(--suave, #5a6478);
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.seg-link:hover {
+    color: var(--texto, #1f2430);
+}
+
+.seg-link.ativo {
+    background-color: var(--superficie, #ffffff);
+    color: var(--texto, #1f2430);
+    box-shadow: 0 2px 8px rgba(24, 32, 56, 0.08);
+}
+
+.tarefas-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.tarefa-card {
+    background-color: var(--superficie, #ffffff);
+    border: 1px solid var(--borda, #e1e5ef);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 6px 20px rgba(24, 32, 56, 0.06);
+}
+
+.tarefa-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.tarefa-nome {
+    font-size: 1.12rem;
+    margin: 0;
+}
+
+.tarefa-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.badge-prioridade {
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.prioridade-alta {
+    background-color: #fdecec;
+    color: #8c1d18;
+    border: 1px solid #f5b5b2;
+}
+
+.prioridade-media {
+    background-color: #fff6d6;
+    color: #6b4e00;
+    border: 1px solid #f0d472;
+}
+
+.prioridade-baixa {
+    background-color: #e7f9ef;
+    color: #165e2d;
+    border: 1px solid #9be0b5;
+}
+
+.badge-recompensa {
+    font-size: 0.85rem;
+    font-weight: 600;
+    background-color: #fff6d6;
+    border: 1px solid #f0d472;
+    color: #6b4e00;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.tarefa-descricao {
+    margin: 0;
+    color: var(--suave, #5a6478);
+    font-size: 0.94rem;
+}
+
+.tarefa-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding-top: 10px;
+    border-top: 1px solid var(--borda, #e1e5ef);
+    font-size: 0.86rem;
+    color: var(--suave, #5a6478);
+}
+
+.modal-tarefa {
+    max-width: 560px;
+}
+
+.modal-tarefa .modal-input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.modal-textarea {
+    resize: vertical;
+    font-family: inherit;
+}
+
+.form-duas-colunas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: end;
+}
+
+.form-duas-colunas > div {
+    min-width: 0;
+}
+
+.alerta-modal {
+    margin-bottom: 0;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 540px) {
+    .form-duas-colunas {
+        grid-template-columns: 1fr;
+    }
+}
