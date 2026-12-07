@@ -27,9 +27,6 @@ O **Rabit** ajuda usuários a desenvolverem hábitos saudáveis e organizarem su
 
 ### Aba Dashboard, Perfis e Economia
 - **U.07 — Acessar o Dashboard:** painel interativo com tarefas completadas (dia/semana/mês), tarefas fora do prazo no mês, sequência de dias consecutivos (*streak*), moedas ganhas e gastas por período, metas, filtro por categoria, detalhamento lateral e ranking dos itens mais comprados.
-- **U.08 — Criar PIN e pergunta de segurança:** configuração inicial com validação de PIN de 5 dígitos, pergunta (até 50 caracteres) e resposta em palavra única (até 10 caracteres), armazenados exclusivamente como **hash com salt** (RNF-6).
-- **Alternância de Perfis (Usuário ↔ Administrador):** permissões polimórficas via `Perfil` (`Usuario` e `Administrador`) controladas por `SessaoPerfil`.
-- **A.03 — Alterar saldo de moedas:** permite ao perfil Administrador definir um valor inteiro `>= 0` para o saldo da carteira.
 
 ---
 
@@ -120,20 +117,3 @@ Acesse no navegador:
 
 ---
 
-## Como rodar os testes automatizados
-
-Com o ambiente virtual ativado, execute toda a suíte:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Ou execute um módulo específico:
-
-```bash
-python -m unittest tests/test_tarefas.py -v
-python -m unittest tests/test_loja.py -v
-python -m unittest tests/test_integracao_dashboard.py -v
-```
-
-Os testes utilizam bancos SQLite temporários e cobrem regras de negócio, validações, permissões de perfil, atomicidade/rollback e rotas Flask (25 testes no total).
