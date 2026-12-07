@@ -1,16 +1,24 @@
-"""Controlador responsável pelas operações de Tarefas (U.01 e U.02)."""
+"""Controlador responsável pelas operações de Tarefas (U.01, U.02 e U.03)."""
 from datetime import datetime
 from typing import Callable
 
 from controllers._persistencia import traduzir_erros_de_banco
+from dao.carteira_dao import CarteiraDAO
+from dao.registro_conclusao_dao import RegistroConclusaoDAO
 from dao.tarefa_dao import TarefaDAO
-from models.entidades import Tarefa
-from models.enums import CriterioOrganizacao, Prioridade, Repeticao
-from models.exceptions import DadosInvalidosException, PermissaoNegadaException
+from dao.transacao_moeda_dao import TransacaoMoedaDAO
+from database.connection import get_connection
+from models.entidades import RegistroConclusao, Tarefa, TransacaoMoeda
+from models.enums import CriterioOrganizacao, OrigemMoeda, Prioridade, Repeticao, TipoTransacao
+from models.exceptions import (
+    DadosInvalidosException,
+    PermissaoNegadaException,
+    TarefaNaoEncontradaException,
+)
 
 
 class TarefaController:
-    """Coordena a listagem (U.01) e a criação (U.02) de tarefas conforme o diagrama de classes."""
+    """Coordena listagem (U.01), criação (U.02) e conclusão (U.03) de tarefas conforme o diagrama."""
 
     def __init__(
         self,
@@ -18,10 +26,16 @@ class TarefaController:
         tarefa_dao: TarefaDAO | None = None,
         sessao=None,
         relogio: Callable[[], datetime] | None = None,
+        carteira_dao: CarteiraDAO | None = None,
+        registro_dao: RegistroConclusaoDAO | None = None,
+        transacao_dao: TransacaoMoedaDAO | None = None,
     ) -> None:
-        """Inicializa o controlador com o DAO de tarefas, a sessão de perfil e o relógio opcional."""
+        """Inicializa o controlador com os DAOs necessários, a sessão de perfil e o relógio opcional."""
         self.db_path = db_path
         self.tarefa_dao = tarefa_dao if tarefa_dao is not None else TarefaDAO(db_path)
+        self.carteira_dao = carteira_dao if carteira_dao is not None else CarteiraDAO(db_path)
+        self.registro_dao = registro_dao if registro_dao is not None else RegistroConclusaoDAO(db_path)
+        self.transacao_dao = transacao_dao if transacao_dao is not None else TransacaoMoedaDAO(db_path)
         self.sessao = sessao
         self._relogio = relogio or datetime.now
 
@@ -68,6 +82,52 @@ class TarefaController:
         )
         tarefa.validar(agora)
         return self.tarefa_dao.inserir(tarefa)
+
+    @traduzir_erros_de_banco("Não foi possível concluir a tarefa agora. Nenhuma alteração foi salva.")
+    def completar_tarefa(self, id_tarefa: int) -> None:
+        """Conclui a tarefa de forma atômica: credita moedas, remove da lista e atualiza histórico (U.03)."""
+        if self.sessao is not None and not self.sessao.perfil_ativo().pode_completar_tarefa():
+            raise PermissaoNegadaException(
+                "Apenas o perfil Usuário pode completar tarefas. Desative o modo Administrador para continuar."
+            )
+
+        if isinstance(id_tarefa, bool) or not isinstance(id_tarefa, int) or id_tarefa <= 0:
+            raise DadosInvalidosException("Identificador de tarefa inválido.")
+
+        tarefa = self.tarefa_dao.buscar_por_id(id_tarefa)
+        if tarefa is None:
+            raise TarefaNaoEncontradaException("A tarefa selecionada não foi encontrada.")
+
+        agora = self._relogio()
+        recompensa = tarefa.recompensa
+        carteira = self.carteira_dao.obter()
+        if recompensa > 0:
+            carteira.creditar(recompensa)
+
+        registro = RegistroConclusao(
+            tarefa_nome=tarefa.nome,
+            data_conclusao=agora,
+            no_prazo=tarefa.concluida_no_prazo(agora),
+            categoria=tarefa.categoria,
+        )
+
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute("BEGIN")
+            if recompensa > 0:
+                self.carteira_dao.atualizar(carteira, conn=conn)
+                self.transacao_dao.inserir(
+                    TransacaoMoeda(TipoTransacao.GANHO, recompensa, agora, OrigemMoeda.TAREFA),
+                    conn=conn,
+                )
+            self.tarefa_dao.remover(tarefa, conn=conn)
+            self.registro_dao.inserir(registro, conn=conn)
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     @staticmethod
     def _converter_criterio(

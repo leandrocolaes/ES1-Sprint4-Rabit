@@ -14,6 +14,7 @@ from models.exceptions import (
     QuantidadeInvalidaException,
     RegraNegocioException,
     SaldoInsuficienteException,
+    TarefaNaoEncontradaException,
 )
 from models.item import Item
 from models.recibo_compra import ReciboCompra
@@ -190,6 +191,35 @@ class RabitView:
         session.pop("form_tarefa", None)
         session.pop("abrir_modal_tarefa", None)
         return redirect(url_for("tarefas"))
+
+    def completar_tarefa_selecionada(self, id_tarefa: int) -> None:
+        """Aciona o TarefaController para concluir a tarefa selecionada e creditar a recompensa (U.03)."""
+        self.tarefa_controller.completar_tarefa(id_tarefa)
+
+    def processar_conclusao_tarefa(self, id_tarefa: int):
+        """Processa a conclusão de uma tarefa (PRG), atualizando saldo e lista com feedback amigável."""
+        ordenar_por = request.form.get("ordenar_por") or CriterioOrganizacao.PRIORIDADE.value
+        try:
+            tarefa = self.tarefa_controller.tarefa_dao.buscar_por_id(id_tarefa)
+            self.completar_tarefa_selecionada(id_tarefa)
+            if tarefa is not None and tarefa.recompensa > 0:
+                session["sucesso_tarefa"] = (
+                    f'Tarefa "{tarefa.nome}" concluída! +{tarefa.recompensa} moedas adicionadas ao seu saldo.'
+                )
+            else:
+                session["sucesso_tarefa"] = "Tarefa concluída com sucesso!"
+        except (
+            PermissaoNegadaException,
+            TarefaNaoEncontradaException,
+            DadosInvalidosException,
+            RegraNegocioException,
+            ErroPersistenciaException,
+        ) as exc:
+            self.exibir_erro(str(exc), escopo="tarefas")
+        except Exception:
+            self.exibir_erro("Não foi possível concluir a tarefa agora. Tente novamente.", escopo="tarefas")
+
+        return redirect(url_for("tarefas", ordenar_por=ordenar_por))
 
     def processar_nova_tarefa(self):
         """Processa o envio do formulário de criação de tarefa (PRG), preservando dados em caso de erro."""

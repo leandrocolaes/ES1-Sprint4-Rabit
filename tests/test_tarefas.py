@@ -1,18 +1,29 @@
-"""Testes automatizados das regras de negócio e fluxo das histórias U.01 e U.02 (RNF-9)."""
+"""Testes automatizados das regras de negócio e fluxo das histórias U.01, U.02 e U.03 (RNF-9)."""
 import importlib.util
 import tempfile
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 from controllers.tarefa_controller import TarefaController
 from dao.administrador_dao import AdministradorDAO
+from dao.carteira_dao import CarteiraDAO
+from dao.compra_dao import CompraDAO
+from dao.meta_dao import MetaDAO
+from dao.registro_conclusao_dao import RegistroConclusaoDAO
 from dao.tarefa_dao import TarefaDAO
+from dao.transacao_moeda_dao import TransacaoMoedaDAO
 from dao.usuario_dao import UsuarioDAO
 from database.connection import init_db
+from models.dashboard import Dashboard
 from models.entidades import Administrador, Tarefa
-from models.enums import CriterioOrganizacao, Prioridade, Repeticao
-from models.exceptions import DadosInvalidosException, PermissaoNegadaException
+from models.enums import CriterioOrganizacao, OrigemMoeda, Periodo, Prioridade, Repeticao, TipoTransacao
+from models.exceptions import (
+    DadosInvalidosException,
+    PermissaoNegadaException,
+    TarefaNaoEncontradaException,
+)
 from models.sessao_perfil import SessaoPerfil
 
 FLASK_DISPONIVEL = importlib.util.find_spec("flask") is not None
@@ -30,6 +41,9 @@ class TestTarefasRegrasNegocio(unittest.TestCase):
         self.agora = datetime(2026, 12, 5, 18, 0, 0)
         self.usuario_dao = UsuarioDAO(self.db_path)
         self.admin_dao = AdministradorDAO(self.db_path)
+        self.carteira_dao = CarteiraDAO(self.db_path)
+        self.registro_dao = RegistroConclusaoDAO(self.db_path)
+        self.transacao_dao = TransacaoMoedaDAO(self.db_path)
         self.tarefa_dao = TarefaDAO(self.db_path)
         self.sessao = SessaoPerfil(self.usuario_dao, self.admin_dao)
         self.controller = TarefaController(
@@ -37,6 +51,9 @@ class TestTarefasRegrasNegocio(unittest.TestCase):
             tarefa_dao=self.tarefa_dao,
             sessao=self.sessao,
             relogio=lambda: self.agora,
+            carteira_dao=self.carteira_dao,
+            registro_dao=self.registro_dao,
+            transacao_dao=self.transacao_dao,
         )
 
     def tearDown(self) -> None:
@@ -198,6 +215,101 @@ class TestTarefasRegrasNegocio(unittest.TestCase):
         with self.assertRaises(DadosInvalidosException):
             tarefa.validar(self.agora)
 
+    def test_09_completar_tarefa_credita_moedas_remove_e_atualiza_dashboard(self) -> None:
+        """U.03 RN-2/RN-3 e UC.04: credita recompensa, remove tarefa e registra histórico/transação."""
+        saldo_inicial = self.carteira_dao.obter().get_saldo()
+        criada = self.controller.criar_tarefa(
+            nome="Finalizar relatório",
+            data_fim=self.agora + timedelta(hours=4),
+            recompensa=40,
+            prioridade=Prioridade.ALTA,
+        )
+
+        self.controller.completar_tarefa(criada.id)
+
+        self.assertEqual(self.carteira_dao.obter().get_saldo(), saldo_inicial + 40)
+        self.assertEqual(self.controller.listar_tarefas(), [])
+        self.assertIsNone(self.tarefa_dao.buscar_por_id(criada.id))
+
+        registros = self.registro_dao.listar(self.agora - timedelta(days=1), self.agora + timedelta(days=1))
+        self.assertEqual(len(registros), 1)
+        self.assertEqual(registros[0].tarefa_nome, "Finalizar relatório")
+        self.assertTrue(registros[0].no_prazo)
+
+        transacoes = self.transacao_dao.listar_recentes(5)
+        self.assertEqual(len(transacoes), 1)
+        self.assertEqual(transacoes[0].tipo, TipoTransacao.GANHO)
+        self.assertEqual(transacoes[0].origem, OrigemMoeda.TAREFA)
+        self.assertEqual(transacoes[0].valor, 40)
+
+        dash = Dashboard(
+            self.registro_dao,
+            self.transacao_dao,
+            CompraDAO(self.db_path),
+            self.usuario_dao,
+            self.tarefa_dao,
+            self.carteira_dao,
+            MetaDAO(self.db_path),
+            relogio=lambda: self.agora,
+        )
+        self.assertEqual(dash.tarefas_completadas(Periodo.DIA), 1)
+        self.assertEqual(dash.moedas_ganhas(Periodo.DIA), 40)
+
+    def test_10_completar_tarefa_recompensa_zero_e_fora_do_prazo(self) -> None:
+        """U.03: aceita recompensa 0 sem erro e registra no_prazo=False quando concluída após o prazo."""
+        saldo_inicial = self.carteira_dao.obter().get_saldo()
+        criada = self.controller.criar_tarefa(
+            nome="Tarefa atrasada",
+            data_fim=self.agora + timedelta(hours=1),
+            recompensa=0,
+        )
+
+        # Avança o relógio para depois do prazo
+        self.controller._relogio = lambda: self.agora + timedelta(hours=3)
+        self.controller.completar_tarefa(criada.id)
+
+        self.assertEqual(self.carteira_dao.obter().get_saldo(), saldo_inicial)
+        self.assertEqual(self.controller.listar_tarefas(), [])
+        registros = self.registro_dao.listar(self.agora - timedelta(days=1), self.agora + timedelta(days=1))
+        self.assertEqual(len(registros), 1)
+        self.assertFalse(registros[0].no_prazo)
+        self.assertEqual(self.transacao_dao.listar_recentes(5), [])
+
+    def test_11_completar_tarefa_inexistente_ou_admin_ativo_falha(self) -> None:
+        """U.03: bloqueia conclusão com Administrador ativo ou tarefa inexistente sem alterar o BD."""
+        saldo_inicial = self.carteira_dao.obter().get_saldo()
+        with self.assertRaises(TarefaNaoEncontradaException):
+            self.controller.completar_tarefa(99999)
+
+        criada = self.controller.criar_tarefa(nome="Tarefa protegida", recompensa=25)
+        admin = Administrador()
+        admin.definir_credenciais("12345", "Cor favorita?", "azul")
+        self.admin_dao.salvar(admin)
+        self.sessao.ativar_administrador("12345")
+
+        with self.assertRaises(PermissaoNegadaException):
+            self.controller.completar_tarefa(criada.id)
+
+        self.assertEqual(self.carteira_dao.obter().get_saldo(), saldo_inicial)
+        self.assertIsNotNone(self.tarefa_dao.buscar_por_id(criada.id))
+
+    def test_12_completar_tarefa_rollback_em_falha_de_persistencia(self) -> None:
+        """RNF-5: garante atomicidade revertendo saldo e remoção caso ocorra falha na transação."""
+        saldo_inicial = self.carteira_dao.obter().get_saldo()
+        criada = self.controller.criar_tarefa(nome="Tarefa atômica", recompensa=60)
+
+        with patch.object(
+            self.controller.registro_dao,
+            "inserir",
+            side_effect=RuntimeError("Falha simulada ao gravar histórico"),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.controller.completar_tarefa(criada.id)
+
+        self.assertEqual(self.carteira_dao.obter().get_saldo(), saldo_inicial)
+        self.assertIsNotNone(self.tarefa_dao.buscar_por_id(criada.id))
+        self.assertEqual(self.transacao_dao.listar_recentes(5), [])
+
 
 @unittest.skipUnless(FLASK_DISPONIVEL, "Flask não está instalado neste ambiente.")
 class TestTarefasRotasFlask(unittest.TestCase):
@@ -265,6 +377,19 @@ class TestTarefasRotasFlask(unittest.TestCase):
         # Reordenação via query string
         self.assertEqual(self.client.get("/tarefas?ordenar_por=PRAZO").status_code, 200)
         self.assertEqual(self.client.get("/tarefas?ordenar_por=DATA_CRIACAO").status_code, 200)
+
+        # Conclusão da tarefa via POST/PRG (U.03)
+        tarefa_id = TarefaDAO(self.db_path).buscar_todas()[0].id
+        resp_concluir = self.client.post(
+            f"/tarefas/{tarefa_id}/completar",
+            data={"ordenar_por": "PRIORIDADE"},
+            follow_redirects=True,
+        )
+        html_concluir = resp_concluir.get_data(as_text=True)
+        self.assertEqual(resp_concluir.status_code, 200)
+        self.assertIn("+25 moedas", html_concluir)
+        self.assertIn("175", html_concluir)
+        self.assertEqual(TarefaDAO(self.db_path).buscar_todas(), [])
 
 
 if __name__ == "__main__":

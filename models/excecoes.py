@@ -9,6 +9,7 @@ from models.exceptions import (
     QuantidadeInvalidaException,
     RegraNegocioException,
     SaldoInsuficienteException,
+    TarefaNaoEncontradaException,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "QuantidadeInvalidaException",
     "RegraNegocioException",
     "SaldoInsuficienteException",
+    "TarefaNaoEncontradaException",
 ]

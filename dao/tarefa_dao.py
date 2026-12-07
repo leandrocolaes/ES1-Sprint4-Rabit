@@ -1,13 +1,34 @@
 from datetime import datetime
 
 from dao.base_dao import BaseDAO
-from database.connection import datetime_de_bd, para_bd
+from database.connection import datetime_de_bd, get_connection, para_bd
 from models.entidades import Tarefa
 from models.enums import Categoria, CriterioOrganizacao, Prioridade, Repeticao
 
 
 class TarefaDAO(BaseDAO):
     """DAO responsável pela persistência e consulta de tarefas no SQLite."""
+
+    @staticmethod
+    def _linha_para_tarefa(linha) -> Tarefa:
+        """Converte uma linha retornada pelo SQLite em uma instância de `Tarefa`."""
+        return Tarefa(
+            nome=linha["nome"],
+            data_criacao=datetime_de_bd(linha["data_criacao"]),
+            id=linha["id"],
+            descricao=linha["descricao"],
+            data_fim=datetime_de_bd(linha["data_fim"]),
+            recompensa=linha["recompensa"],
+            repeticao=Repeticao(linha["repeticao"]),
+            prioridade=Prioridade(linha["prioridade"]),
+            categoria=Categoria[linha["categoria"]],
+        )
+
+    def buscar_por_id(self, id_tarefa: int) -> Tarefa | None:
+        """Busca e retorna uma tarefa pelo seu identificador, ou `None` se não existir (U.03)."""
+        with self._conexao() as con:
+            linha = con.execute("SELECT * FROM tarefa WHERE id = ?", (id_tarefa,)).fetchone()
+        return self._linha_para_tarefa(linha) if linha is not None else None
 
     def buscar_todas(self, ordenar_por: CriterioOrganizacao = CriterioOrganizacao.PRIORIDADE) -> list[Tarefa]:
         """Retorna todas as tarefas ordenadas por prioridade, prazo ou data de criação (U.01)."""
@@ -24,20 +45,7 @@ class TarefaDAO(BaseDAO):
             )
         with self._conexao() as con:
             linhas = con.execute(f"SELECT * FROM tarefa ORDER BY {ordem_sql}").fetchall()
-        return [
-            Tarefa(
-                nome=l["nome"],
-                data_criacao=datetime_de_bd(l["data_criacao"]),
-                id=l["id"],
-                descricao=l["descricao"],
-                data_fim=datetime_de_bd(l["data_fim"]),
-                recompensa=l["recompensa"],
-                repeticao=Repeticao(l["repeticao"]),
-                prioridade=Prioridade(l["prioridade"]),
-                categoria=Categoria[l["categoria"]],
-            )
-            for l in linhas
-        ]
+        return [self._linha_para_tarefa(l) for l in linhas]
 
     def contar_vencidas_abertas(
         self,
@@ -78,3 +86,26 @@ class TarefaDAO(BaseDAO):
             con.commit()
             tarefa.id = cur.lastrowid
             return tarefa
+
+    def remover(self, tarefa_ou_id: Tarefa | int, conn=None) -> Tarefa | None:
+        """Remove uma tarefa do banco de dados por instância ou ID; aceita `conn` para transação atômica (U.03)."""
+        if isinstance(tarefa_ou_id, Tarefa):
+            id_tarefa = tarefa_ou_id.id
+            tarefa_removida = tarefa_ou_id
+        else:
+            id_tarefa = tarefa_ou_id
+            tarefa_removida = self.buscar_por_id(id_tarefa)
+
+        if id_tarefa is None or tarefa_removida is None:
+            return None
+
+        owns_connection = conn is None
+        active_conn = get_connection(self._caminho_bd) if owns_connection else conn
+        try:
+            active_conn.execute("DELETE FROM tarefa WHERE id = ?", (id_tarefa,))
+            if owns_connection:
+                active_conn.commit()
+            return tarefa_removida
+        finally:
+            if owns_connection:
+                active_conn.close()

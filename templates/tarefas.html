@@ -17,7 +17,7 @@
 {% block faixa %}
 {% if perfil_ativo and perfil_ativo.administrador %}
 <div class="faixa-admin">
-    Modo Administrador ativo · criação de tarefas está disponível apenas no perfil Usuário (alterne na aba Dashboard).
+    Modo Administrador ativo · criação e conclusão de tarefas estão disponíveis apenas no perfil Usuário (alterne na aba Dashboard).
 </div>
 {% endif %}
 {% endblock %}
@@ -124,21 +124,44 @@
         <p class="tarefa-descricao">{{ tarefa.descricao }}</p>
         {% endif %}
 
-        <div class="tarefa-meta">
-            <span class="meta-item">
-                <strong>Prazo:</strong>
-                {% if tarefa.data_fim %}
-                    {{ tarefa.data_fim.strftime('%d/%m/%Y %H:%M') }}
+        <div class="tarefa-rodape">
+            <div class="tarefa-meta">
+                <span class="meta-item">
+                    <strong>Prazo:</strong>
+                    {% if tarefa.data_fim %}
+                        {{ tarefa.data_fim.strftime('%d/%m/%Y %H:%M') }}
+                    {% else %}
+                        Sem prazo
+                    {% endif %}
+                </span>
+                <span class="meta-item">
+                    <strong>Repetição:</strong> {{ rotulos_repeticao.get(rep_val, rep_val) }}
+                </span>
+                <span class="meta-item">
+                    <strong>Criada em:</strong> {{ tarefa.data_criacao.strftime('%d/%m/%Y %H:%M') }}
+                </span>
+            </div>
+            <form
+                method="POST"
+                action="{{ url_for('completar_tarefa', id_tarefa=tarefa.id) }}"
+                class="form-completar-tarefa"
+            >
+                <input type="hidden" name="ordenar_por" value="{{ criterio_atual.value }}">
+                {% if is_admin %}
+                <button
+                    type="submit"
+                    class="btn-completar btn-desabilitado"
+                    disabled
+                    title="Desative o perfil Administrador para completar tarefas."
+                >
+                    ✓ Completar Tarefa
+                </button>
                 {% else %}
-                    Sem prazo
+                <button type="submit" class="btn-completar">
+                    ✓ Completar Tarefa
+                </button>
                 {% endif %}
-            </span>
-            <span class="meta-item">
-                <strong>Repetição:</strong> {{ rotulos_repeticao.get(rep_val, rep_val) }}
-            </span>
-            <span class="meta-item">
-                <strong>Criada em:</strong> {{ tarefa.data_criacao.strftime('%d/%m/%Y %H:%M') }}
-            </span>
+            </form>
         </div>
     </article>
     {% endfor %}

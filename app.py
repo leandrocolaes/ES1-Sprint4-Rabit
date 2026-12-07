@@ -76,6 +76,9 @@ def create_app(db_path=None, registrar_uso: bool = False, relogio=None) -> Flask
         tarefa_dao=tarefa_dao,
         sessao=sessao,
         relogio=relogio,
+        carteira_dao=carteira_dao,
+        registro_dao=registro_dao,
+        transacao_dao=transacao_dao,
     )
     rabit_view = RabitView(
         loja_controller,
@@ -116,6 +119,11 @@ def create_app(db_path=None, registrar_uso: bool = False, relogio=None) -> Flask
     def cancelar_tarefa():
         """Cancela a criação de tarefa descartando os dados preenchidos (U.02)."""
         return rabit_view.cancelar_nova_tarefa()
+
+    @app.route("/tarefas/<int:id_tarefa>/completar", methods=["POST"])
+    def completar_tarefa(id_tarefa: int):
+        """Conclui a tarefa selecionada, credita moedas e remove da lista (U.03)."""
+        return rabit_view.processar_conclusao_tarefa(id_tarefa)
 
     # ---- API JSON do Dashboard, Perfis, PIN e Economia (U.07 / U.08 / A.03)
     @app.get("/api/dashboard")

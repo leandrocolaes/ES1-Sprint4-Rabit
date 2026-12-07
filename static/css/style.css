@@ -406,14 +406,48 @@
     font-size: 0.94rem;
 }
 
+.tarefa-rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding-top: 10px;
+    border-top: 1px solid var(--borda, #e1e5ef);
+}
+
 .tarefa-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 8px 20px;
-    padding-top: 10px;
-    border-top: 1px solid var(--borda, #e1e5ef);
     font-size: 0.86rem;
     color: var(--suave, #5a6478);
+}
+
+.form-completar-tarefa {
+    margin: 0;
+}
+
+.btn-completar {
+    background-color: var(--conquista-borda, #34a853);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn-completar:hover:not(:disabled) {
+    filter: brightness(0.92);
+}
+
+.btn-completar:disabled {
+    background-color: var(--borda, #e1e5ef);
+    color: var(--suave, #5a6478);
+    cursor: not-allowed;
 }
 
 .modal-tarefa {

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from dao.base_dao import BaseDAO
-from database.connection import date_de_bd, datetime_de_bd, para_bd
+from database.connection import date_de_bd, datetime_de_bd, get_connection, para_bd
 from models.entidades import RegistroConclusao
 from models.enums import Categoria
 
@@ -74,10 +74,12 @@ class RegistroConclusaoDAO(BaseDAO):
             l = con.execute("SELECT MAX(data_conclusao) AS ultima FROM registro_conclusao").fetchone()
         return datetime_de_bd(l["ultima"])
 
-    def inserir(self, registro: RegistroConclusao) -> RegistroConclusao:
-        """Usado pela U.03 (completar tarefa) e pelo seed."""
-        with self._conexao() as con:
-            cur = con.execute(
+    def inserir(self, registro: RegistroConclusao, conn=None) -> RegistroConclusao:
+        """Registra a conclusão de uma tarefa no histórico (U.03); aceita `conn` para transação atômica."""
+        owns_connection = conn is None
+        active_conn = get_connection(self._caminho_bd) if owns_connection else conn
+        try:
+            cur = active_conn.execute(
                 "INSERT INTO registro_conclusao (tarefa_nome, categoria, data_conclusao, no_prazo) VALUES (?,?,?,?)",
                 (
                     registro.tarefa_nome,
@@ -86,6 +88,10 @@ class RegistroConclusaoDAO(BaseDAO):
                     int(registro.no_prazo),
                 ),
             )
-            con.commit()
+            if owns_connection:
+                active_conn.commit()
             registro.id = cur.lastrowid
             return registro
+        finally:
+            if owns_connection:
+                active_conn.close()

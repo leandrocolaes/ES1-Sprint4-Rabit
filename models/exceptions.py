@@ -14,6 +14,10 @@ class ItemNaoEncontradoException(RegraNegocioException):
     """Lançada quando o item solicitado não existe no banco de dados."""
 
 
+class TarefaNaoEncontradaException(RegraNegocioException):
+    """Lançada quando a tarefa solicitada não existe no banco de dados."""
+
+
 class DadosInvalidosException(RegraNegocioException):
     """Lançada quando parâmetros ou dados de entrada são inválidos."""
 
