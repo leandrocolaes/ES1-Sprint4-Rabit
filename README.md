@@ -25,7 +25,7 @@ O **Rabit** ajuda usuários a desenvolverem hábitos saudáveis e organizarem su
 - **U.05 — Acessar a Loja:** exibição dos itens de recompensa ordenados por data de criação (emoji, nome, descrição, custo e quantidade já comprada) junto ao saldo atual de moedas.
 - **U.06 — Comprar item:** compra de `X` unidades em **transação atômica** (valida perfil Usuário, quantidade `>= 1` e saldo suficiente; debita carteira, incrementa `quantidade_comprada`, registra `Compra` e `TransacaoMoeda` de `GASTO`), exibindo recibo comemorativo e efeito sonoro.
 
-### Aba Dashboard, Perfis e Economia
+### Aba Dashboard
 - **U.07 — Acessar o Dashboard:** painel interativo com tarefas completadas (dia/semana/mês), tarefas fora do prazo no mês, sequência de dias consecutivos (*streak*), moedas ganhas e gastas por período, metas, filtro por categoria, detalhamento lateral e ranking dos itens mais comprados.
 
 ---
